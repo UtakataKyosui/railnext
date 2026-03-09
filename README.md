@@ -2,6 +2,7 @@
 
 This repository keeps Loco as the only runtime server and uses Next.js only as a build-time frontend toolchain.
 The frontend is generated with `create-next-app`, exported statically to `frontend/out`, and then served by Loco.
+Authentication now runs inside the Rust process through `better-auth-rs`, mounted at `/api/auth/*`.
 
 ## Local development
 
@@ -18,17 +19,34 @@ cd frontend
 pnpm dev
 ```
 
-The Next.js app runs on `http://localhost:3000` and calls the Loco API on `http://127.0.0.1:5150/api` by default.
-Override that with `NEXT_PUBLIC_API_ORIGIN` if your backend uses a different origin.
-Use an origin only such as `https://example.com`, not a path like `https://example.com/api`.
+The Next.js app runs on `http://localhost:3000`.
+During development, `next dev` proxies `/api/*` to the Loco backend using `LOCO_DEV_ORIGIN`, so browser requests and auth cookies stay same-origin.
 
 ## Environment variables
 
-Backend defaults live in [`.env.example`](/home/utakata/ドキュメント/LocoWithNextJS/.env.example).
-Only create a root `.env` when you need to override the SQLite URI or pool settings.
+Backend defaults live in [`.env.example`](./.env.example).
+Only create a root `.env` when you need to override the SQLite URI, Better Auth base URL, Better Auth secret, or cookie settings.
 
-Frontend defaults live in [`frontend/.env.example`](/home/utakata/ドキュメント/LocoWithNextJS/frontend/.env.example).
+Frontend defaults live in [`frontend/.env.example`](./frontend/.env.example).
 For local frontend overrides, copy that file to `frontend/.env.local`.
+
+Production deployments must override `BETTER_AUTH_SECRET` with a strong, unique value and enable `BETTER_AUTH_COOKIE_SECURE=true`.
+Better Auth already defaults cookies to `HttpOnly` and `SameSite=Lax`, and you can override those with `BETTER_AUTH_COOKIE_HTTP_ONLY` and `BETTER_AUTH_COOKIE_SAME_SITE` if needed.
+
+## Authentication bridge
+
+The current auth layer uses `better-auth-rs` inside Loco and exposes Better Auth style endpoints under `/api/auth/*`.
+The sample is intentionally wired with the in-memory adapter for now, so users and sessions reset when the Rust process restarts.
+
+Useful endpoints:
+
+```text
+POST /api/auth/sign-up/email
+POST /api/auth/sign-in/email
+GET  /api/auth/get-session
+POST /api/auth/sign-out
+GET  /api/me
+```
 
 ## Production flow
 
