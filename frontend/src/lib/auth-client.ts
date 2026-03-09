@@ -27,14 +27,13 @@ export type BetterAuthAuthResponse = {
 export type CurrentProfileResponse = {
   session: {
     id: string;
-    expires_at: string;
-    token: string;
+    expiresAt: string;
   };
   user: {
     id: string;
     email: string | null;
     name: string | null;
-    email_verified: boolean;
+    emailVerified: boolean;
   };
 };
 

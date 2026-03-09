@@ -10,12 +10,20 @@ use std::collections::HashMap;
 
 use crate::data::auth as auth_bridge;
 
+const MAX_AUTH_BODY_BYTES: usize = 2 * 1024 * 1024;
+
+#[derive(Debug)]
+enum RequestConversionError {
+    BadRequest(String),
+    PayloadTooLarge,
+}
+
 #[debug_handler]
 async fn current_user(headers: HeaderMap) -> Response {
     match auth_bridge::current_session_from_headers(&headers).await {
         Ok(Some(profile)) => (StatusCode::OK, Json(profile)).into_response(),
         Ok(None) => error_response(StatusCode::UNAUTHORIZED, "Authentication required"),
-        Err(error) => error_response(StatusCode::INTERNAL_SERVER_ERROR, &error),
+        Err(error) => internal_error_response("failed to resolve current auth session", &error),
     }
 }
 
@@ -23,12 +31,17 @@ async fn current_user(headers: HeaderMap) -> Response {
 async fn proxy(request: Request) -> Response {
     let auth = match auth_bridge::auth_instance().await {
         Ok(auth) => auth,
-        Err(error) => return error_response(StatusCode::INTERNAL_SERVER_ERROR, &error),
+        Err(error) => return internal_error_response("failed to initialize auth bridge", &error),
     };
 
     let auth_request = match convert_axum_request(request).await {
         Ok(request) => request,
-        Err(error) => return error_response(StatusCode::BAD_REQUEST, &error),
+        Err(RequestConversionError::BadRequest(error)) => {
+            return error_response(StatusCode::BAD_REQUEST, &error);
+        }
+        Err(RequestConversionError::PayloadTooLarge) => {
+            return error_response(StatusCode::PAYLOAD_TOO_LARGE, "Auth payload too large");
+        }
     };
 
     match auth.handle_request(auth_request).await {
@@ -37,6 +50,7 @@ async fn proxy(request: Request) -> Response {
     }
 }
 
+#[must_use]
 pub fn routes() -> Routes {
     Routes::new()
         .add("/api/me", get(current_user))
@@ -47,7 +61,9 @@ pub fn routes() -> Routes {
         .add("/api/auth/{*path}", delete(proxy))
 }
 
-async fn convert_axum_request(request: Request) -> std::result::Result<AuthRequest, String> {
+async fn convert_axum_request(
+    request: Request,
+) -> std::result::Result<AuthRequest, RequestConversionError> {
     let (parts, body) = request.into_parts();
 
     let method = match parts.method {
@@ -58,7 +74,11 @@ async fn convert_axum_request(request: Request) -> std::result::Result<AuthReque
         Method::PATCH => HttpMethod::Patch,
         Method::OPTIONS => HttpMethod::Options,
         Method::HEAD => HttpMethod::Head,
-        _ => return Err("Unsupported HTTP method".to_string()),
+        _ => {
+            return Err(RequestConversionError::BadRequest(
+                "Unsupported HTTP method".to_string(),
+            ));
+        }
     };
 
     let mut headers = HashMap::new();
@@ -75,9 +95,13 @@ async fn convert_axum_request(request: Request) -> std::result::Result<AuthReque
         }
     }
 
-    let body = to_bytes(body, usize::MAX)
-        .await
-        .map_err(|error| error.to_string())?;
+    let body = to_bytes(body, MAX_AUTH_BODY_BYTES).await.map_err(|error| {
+        if error.to_string().contains("length limit exceeded") {
+            RequestConversionError::PayloadTooLarge
+        } else {
+            RequestConversionError::BadRequest("Unable to read auth request body".to_string())
+        }
+    })?;
 
     Ok(AuthRequest::from_parts(
         method,
@@ -112,13 +136,17 @@ fn convert_auth_response(auth_response: AuthResponse) -> Response {
 fn convert_auth_error(error: &AuthError) -> Response {
     let status =
         StatusCode::from_u16(error.status_code()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-    let message = if error.status_code() == 500 {
-        "Internal server error".to_string()
+    if error.status_code() == 500 {
+        tracing::error!(status = error.status_code(), error = %error, "better auth returned an internal error");
+        error_response(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error")
     } else {
-        error.to_string()
-    };
+        error_response(status, &error.to_string())
+    }
+}
 
-    error_response(status, &message)
+fn internal_error_response(context: &str, error: &str) -> Response {
+    tracing::error!(%context, error = %error, "auth bridge internal error");
+    error_response(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error")
 }
 
 fn error_response(status: StatusCode, message: &str) -> Response {

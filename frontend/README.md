@@ -16,8 +16,7 @@ Then run the Next.js dev server:
 pnpm dev
 ```
 
-By default the browser calls `http://127.0.0.1:5150/api` while `next dev` runs on port `3000`.
-`next dev` proxies `/api/*` to the Rust backend.
+By default the browser calls the Next dev server at `http://localhost:3000/api/...`, and `next dev` proxies those requests to the Rust backend at `http://127.0.0.1:5150`.
 If your backend runs elsewhere, set `LOCO_DEV_ORIGIN` in `frontend/.env.local`.
 Use an origin only such as `https://api.example.com`.
 

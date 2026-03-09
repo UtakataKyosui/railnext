@@ -2,6 +2,7 @@ use better_auth::{AuthSession as AuthSessionTrait, AuthUser as AuthUserTrait};
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 #[allow(clippy::module_name_repetitions)]
 pub struct AuthenticatedUserResponse {
     pub id: String,
@@ -11,11 +12,11 @@ pub struct AuthenticatedUserResponse {
 }
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 #[allow(clippy::module_name_repetitions)]
 pub struct AuthenticatedSessionResponse {
     pub id: String,
     pub expires_at: String,
-    pub token: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -32,7 +33,6 @@ impl AuthenticatedProfileResponse {
             session: AuthenticatedSessionResponse {
                 id: session.id().to_string(),
                 expires_at: session.expires_at().to_rfc3339(),
-                token: session.token().to_string(),
             },
             user: AuthenticatedUserResponse {
                 id: user.id().to_string(),
