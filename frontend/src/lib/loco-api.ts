@@ -1,14 +1,9 @@
-import { publicEnv } from "@/lib/env";
-
 export type LocoHomeResponse = {
   app_name: string;
 };
 
 export function getApiUrl(path: string): string {
-  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  return publicEnv.apiOrigin
-    ? `${publicEnv.apiOrigin}${normalizedPath}`
-    : normalizedPath;
+  return path.startsWith("/") ? path : `/${path}`;
 }
 
 export async function fetchHome(
