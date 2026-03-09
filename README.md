@@ -20,6 +20,15 @@ pnpm dev
 
 The Next.js app runs on `http://localhost:3000` and calls the Loco API on `http://127.0.0.1:5150/api` by default.
 Override that with `NEXT_PUBLIC_API_ORIGIN` if your backend uses a different origin.
+Use an origin only such as `https://example.com`, not a path like `https://example.com/api`.
+
+## Environment variables
+
+Backend defaults live in [`.env.example`](/home/utakata/ドキュメント/LocoWithNextJS/.env.example).
+Only create a root `.env` when you need to override the SQLite URI or pool settings.
+
+Frontend defaults live in [`frontend/.env.example`](/home/utakata/ドキュメント/LocoWithNextJS/frontend/.env.example).
+For local frontend overrides, copy that file to `frontend/.env.local`.
 
 ## Production flow
 
@@ -37,6 +46,26 @@ cargo run -- start
 ```
 
 Loco serves the generated static files from `frontend/out` and also handles `/api`.
+The frontend build is self-contained and no longer depends on downloading Google Fonts during CI.
+
+## Verification commands
+
+Frontend checks:
+
+```bash
+cd frontend
+pnpm check
+pnpm typecheck
+pnpm build
+```
+
+Rust checks:
+
+```bash
+cargo fmt --all --check
+cargo clippy --all-features -- -D warnings -W clippy::pedantic -W clippy::nursery -W rust-2018-idioms
+cargo test --all-features --all
+```
 
 ## Leapcell single-project deployment
 
