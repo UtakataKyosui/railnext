@@ -193,11 +193,14 @@ fn is_local_host(host: &str) -> bool {
 }
 
 fn read_trusted_origins(base_url: &str) -> Vec<String> {
-    let mut origins = vec![
-        base_url.to_string(),
-        "http://localhost:3000".to_string(),
-        "http://127.0.0.1:3000".to_string(),
-    ];
+    let mut origins = vec![base_url.to_string()];
+
+    if is_local_environment() || is_local_origin(base_url) {
+        origins.extend([
+            "http://localhost:3000".to_string(),
+            "http://127.0.0.1:3000".to_string(),
+        ]);
+    }
 
     if let Ok(extra_origins) = std::env::var("BETTER_AUTH_TRUSTED_ORIGINS") {
         origins.extend(
